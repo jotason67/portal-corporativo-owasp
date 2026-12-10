@@ -10,36 +10,69 @@ Set-Location $PSScriptRoot
 
 Write-Host "=== Portal Corporativo - Arranque Automatico (Windows) ===" -ForegroundColor Cyan
 
-# 1. Verificar Python 3.12
-$pythonCmd = $null
+# 1. Localizar Python 3.12 real (evitando el alias de Microsoft Store en WindowsApps)
+$pythonExe = $null
+$pythonArgs = @()
+
 if (Get-Command py -ErrorAction SilentlyContinue) {
     try {
-        $ver = & py -3.12 --version 2>$null
-        if ($LASTEXITCODE -eq 0) { $pythonCmd = @("py", "-3.12") }
+        & py -3.12 --version *> $null
+        if ($LASTEXITCODE -eq 0) {
+            $pythonExe = "py"
+            $pythonArgs = @("-3.12")
+        }
     } catch {}
 }
-if (-not $pythonCmd -and (Get-Command python -ErrorAction SilentlyContinue)) {
-    $pythonCmd = @("python")
-}
-if (-not $pythonCmd) {
-    Write-Error "No se encontro Python 3.12 en el sistema. Instalalo desde python.org marcando 'Add Python to PATH'."
-}
 
-# 2. Crear entorno virtual e instalar dependencias
-if (-not (Test-Path "venv\Scripts\python.exe")) {
-    Write-Host "[1/4] Creando entorno virtual (venv)..." -ForegroundColor Yellow
-    if ($pythonCmd.Count -eq 2) {
-        & $pythonCmd[0] $pythonCmd[1] -m venv venv
-    } else {
-        & $pythonCmd[0] -m venv venv
+if (-not $pythonExe) {
+    $candidatos = @(
+        "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+        "C:\Program Files\Python312\python.exe",
+        "C:\Python312\python.exe"
+    )
+    foreach ($ruta in $candidatos) {
+        if (Test-Path $ruta) {
+            $pythonExe = $ruta
+            break
+        }
     }
 }
 
+if (-not $pythonExe) {
+    $cmdPython = Get-Command python -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+    if ($cmdPython -and ($cmdPython -notlike "*WindowsApps*")) {
+        $pythonExe = $cmdPython
+    }
+}
+
+if (-not $pythonExe) {
+    Write-Error "No se encontro Python 3.12 en el sistema. Instalalo desde python.org marcando 'Add Python to PATH'."
+}
+
+Write-Host "Usando Python: $pythonExe $($pythonArgs -join ' ')" -ForegroundColor DarkGray
+
+# 2. Crear entorno virtual e instalar dependencias
 $venvPython = Join-Path $PSScriptRoot "venv\Scripts\python.exe"
-$venvPip = Join-Path $PSScriptRoot "venv\Scripts\pip.exe"
+if (-not (Test-Path $venvPython)) {
+    if (Test-Path "venv") {
+        Remove-Item -Recurse -Force "venv"
+    }
+    Write-Host "[1/4] Creando entorno virtual (venv)..." -ForegroundColor Yellow
+    & $pythonExe @pythonArgs -m venv venv
+}
+
+if (-not (Test-Path $venvPython)) {
+    Write-Error "No se pudo crear el entorno virtual en venv\Scripts\python.exe."
+}
+
+# Asegurar que pip exista dentro del venv
+& $venvPython -m pip --version *> $null
+if ($LASTEXITCODE -ne 0) {
+    & $venvPython -m ensurepip --upgrade
+}
 
 Write-Host "[2/4] Instalando dependencias de requirements.txt..." -ForegroundColor Yellow
-& $venvPip install -q -r requirements.txt
+& $venvPython -m pip install -q -r requirements.txt
 
 # 3. Buscar psql.exe en PATH o en Program Files\PostgreSQL
 $psqlExe = (Get-Command psql -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
