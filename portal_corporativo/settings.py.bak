@@ -1,0 +1,16 @@
+# Respaldo accidental de configuración (A07-3: Exposición de credenciales y SECRET_KEY)
+SECRET_KEY = 'django-insecure-lab9-ucab-ciber-2026-clave-secreta-expuesta'
+DEBUG = True
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'db_corporativa',
+        'USER': 'corp_app',
+        'PASSWORD': 'CorpLab2026!',
+        'HOST': '127.0.0.1',
+        'PORT': '5432',
+    }
+}
+
+JWT_SECRET = 'corp_jwt_secret_lab9_2026'
