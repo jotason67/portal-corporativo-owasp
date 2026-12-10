@@ -1,0 +1,22 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+staticfiles/
+db.sqlite3
+
+# Entorno y IDE
+.env
+.vscode/
+.idea/
+*.log
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
