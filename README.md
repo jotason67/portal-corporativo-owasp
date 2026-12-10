@@ -129,6 +129,16 @@ python manage.py runserver 0.0.0.0:8000
 
 ## Ejecución Opcional en Desarrollo Local (Windows)
 
+### Opción rápida (un solo comando)
+Si ya tienes **Python 3.12** y **PostgreSQL (16 o 19)** instalados, ejecuta en PowerShell dentro de la carpeta del proyecto:
+```powershell
+.\run_windows.ps1
+```
+Este script crea el `venv`, instala `requirements.txt`, crea el rol `corp_app` y la BD `db_corporativa` (importando `01_schema.sql` y `02_seed.sql`), ejecuta `python manage.py migrate` para las sesiones internas de Django y arranca el servidor en `http://127.0.0.1:8000/`.
+
+*(Si PowerShell bloquea la ejecución de scripts por primera vez, ejecuta antes `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.)*
+
+### Opción manual paso a paso
 1. Instala **Python 3.12** (marca *"Add Python to PATH"*) y **PostgreSQL 16** (o 19).
 2. Crea la base de datos e importa `database/01_schema.sql` y `database/02_seed.sql`:
    ```powershell
@@ -137,11 +147,12 @@ python manage.py runserver 0.0.0.0:8000
    psql -U postgres -d db_corporativa -f database\01_schema.sql
    psql -U postgres -d db_corporativa -f database\02_seed.sql
    ```
-3. Instala dependencias y arranca el servidor local:
+3. Instala dependencias, aplica migraciones de sesiones de Django y arranca el servidor local:
    ```powershell
    py -3.12 -m venv venv
    .\venv\Scripts\Activate.ps1
    pip install -r requirements.txt
+   python manage.py migrate
    python manage.py runserver
    ```
    Acceso local: `http://127.0.0.1:8000/`
