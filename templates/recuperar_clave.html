@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Recuperar Clave | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="mb-3">Recuperación de Contraseña</h3>
+                {% if mensaje %}
+                    <div class="alert alert-info">{{ mensaje }}</div>
+                {% endif %}
+                {% if token_generado %}
+                    <div class="alert alert-warning small">
+                        Token generado (modo laboratorio): <code>{{ token_generado }}</code>
+                    </div>
+                {% endif %}
+                <form method="post">
+                    <div class="mb-3">
+                        <label class="form-label">Correo electrónico corporativo</label>
+                        <input type="email" name="correo" class="form-control" placeholder="usuario@corp-lab.local" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Solicitar Token</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

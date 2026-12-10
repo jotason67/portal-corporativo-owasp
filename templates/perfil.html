@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Mi Perfil | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="mb-3">Perfil de Usuario</h3>
+                {% if mensaje %}
+                    <div class="alert alert-success">{{ mensaje }}</div>
+                {% endif %}
+                <form method="post">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre</label>
+                            <input type="text" name="first_name" class="form-control" value="{{ usuario.first_name }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Apellido</label>
+                            <input type="text" name="last_name" class="form-control" value="{{ usuario.last_name }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Teléfono</label>
+                            <input type="text" name="telefono" class="form-control" value="{{ usuario.telefono }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Dirección</label>
+                            <input type="text" name="direccion" class="form-control" value="{{ usuario.direccion }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Observaciones</label>
+                            <textarea name="observaciones" class="form-control" rows="3">{{ usuario.observaciones }}</textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-3">Guardar Cambios</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-body p-4">
+                <h5>Resumen de Cuenta</h5>
+                <ul class="list-group list-group-flush mb-3">
+                    <li class="list-group-item"><strong>Usuario:</strong> {{ usuario.username }}</li>
+                    <li class="list-group-item"><strong>Rol:</strong> {{ usuario.rol.nombre }}</li>
+                    <li class="list-group-item"><strong>Staff:</strong> {{ usuario.is_staff }}</li>
+                    <li class="list-group-item"><strong>Superuser:</strong> {{ usuario.is_superuser }}</li>
+                </ul>
+                <h6>Observaciones registradas:</h6>
+                <div class="border rounded p-2 bg-light">{{ usuario.observaciones|safe }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

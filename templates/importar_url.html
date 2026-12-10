@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Importar Comprobante | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="mb-3">Importador de Comprobantes (URL)</h3>
+                {% if error %}
+                    <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+                <form method="post">
+                    <div class="mb-3">
+                        <label class="form-label">URL del comprobante externo</label>
+                        <input type="text" name="url" class="form-control" placeholder="https://pagos.ejemplo.local/comprobantes/1001.json" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Importar</button>
+                </form>
+                {% if resultado %}
+                <hr>
+                <h6>Respuesta obtenida (HTTP {{ resultado.status_code }})</h6>
+                <pre class="terminal-output">{{ resultado.body }}</pre>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <h5>Últimas Importaciones</h5>
+                <ul class="list-group list-group-flush">
+                    {% for item in historial %}
+                    <li class="list-group-item">
+                        <div class="small fw-bold">{{ item.url_origen }}</div>
+                        <span class="badge bg-info text-dark">HTTP {{ item.estado_http }}</span>
+                        <span class="text-muted small">{{ item.importado_en }}</span>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">No hay comprobantes importados.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

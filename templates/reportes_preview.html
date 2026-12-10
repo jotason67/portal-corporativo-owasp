@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Generador de Reportes | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="mb-3">Previsualizar Reporte</h3>
+                <form method="post">
+                    <div class="mb-3">
+                        <label class="form-label">Título del Reporte</label>
+                        <input type="text" name="titulo" class="form-control" value="{{ titulo|default:'Resumen Mensual' }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de Reporte</label>
+                        <select name="tipo_reporte" class="form-select">
+                            <option value="facturacion">Facturación</option>
+                            <option value="clientes">Clientes</option>
+                            <option value="servicios">Servicios</option>
+                            <option value="auditoria">Auditoría</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Encabezado Personalizado</label>
+                        <input type="text" name="encabezado" class="form-control" value="{{ encabezado }}" placeholder="Ej. Reporte Corporativo Q4">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Generar Vista Previa</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-body p-4">
+                <h5>Vista Previa Renderizada</h5>
+                <div class="border rounded p-3 bg-light min-vh-25">
+                    {% if contenido_renderizado %}
+                        {{ contenido_renderizado|safe }}
+                    {% else %}
+                        <span class="text-muted">Completa el formulario para generar una vista previa.</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

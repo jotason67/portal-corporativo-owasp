@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Buscador de Servicios | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <h3 class="mb-3">Catálogo de Servicios Corporativos</h3>
+        <form method="get" class="d-flex gap-2">
+            <input type="text" name="q" class="form-control" value="{{ query }}" placeholder="Buscar servicio o categoría (ej. Hosting, Ciberseguridad)...">
+            <button type="submit" class="btn btn-primary">Buscar</button>
+        </form>
+    </div>
+</div>
+
+{% if error_sql %}
+    <div class="alert alert-danger"><strong>Error de consulta:</strong> {{ error_sql }}</div>
+{% endif %}
+
+{% if query %}
+<div class="card">
+    <div class="card-body">
+        <h5>Resultados para: <code>{{ query }}</code></h5>
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Código</th>
+                        <th>Nombre</th>
+                        <th>Categoría</th>
+                        <th>Precio</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fila in resultados %}
+                    <tr>
+                        <td>{{ fila.0 }}</td>
+                        <td>{{ fila.1 }}</td>
+                        <td>{{ fila.2 }}</td>
+                        <td>{{ fila.3 }}</td>
+                        <td>${{ fila.4 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-muted text-center">Sin coincidencias.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

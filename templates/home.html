@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Inicio | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="p-4 p-md-5 mb-4 rounded bg-dark text-white">
+    <div class="col-lg-8">
+        <h1 class="display-6 fw-bold">Portal Corporativo de Gestión de Servicios y Facturación</h1>
+        <p class="lead my-3">
+            Plataforma interna para consulta de servicios, emisión y auditoría de facturas,
+            importación de comprobantes y generación de reportes ejecutivos.
+        </p>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'buscar_servicios' %}" class="btn btn-primary">Explorar Servicios ({{ total_servicios }})</a>
+            <a href="{% url 'facturas_lista' %}" class="btn btn-outline-light">Ver Facturas ({{ total_facturas }})</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Facturación y API</h5>
+                <p class="card-text text-muted">Consulta tus facturas emitidas y verifica el detalle JSON vía API REST.</p>
+                <a href="{% url 'facturas_lista' %}" class="btn btn-sm btn-outline-primary">Ir a Facturas</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Importador de Comprobantes</h5>
+                <p class="card-text text-muted">Importa comprobantes externos mediante URL para conciliación bancaria.</p>
+                <a href="{% url 'importar_url' %}" class="btn btn-sm btn-outline-primary">Importar URL</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Reportes Ejecutivos</h5>
+                <p class="card-text text-muted">Previsualiza reportes personalizados de facturación, clientes y auditoría.</p>
+                <a href="{% url 'reportes_preview' %}" class="btn btn-sm btn-outline-primary">Generar Reporte</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

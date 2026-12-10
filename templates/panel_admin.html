@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}Panel Administrativo | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Panel Administrativo</h2>
+    {% if jwt_claims %}
+        <span class="badge bg-success">JWT Claims: {{ jwt_claims }}</span>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5>Diagnóstico de Red (<code>/panel-admin/ping/</code>)</h5>
+                <form method="post" action="{% url 'panel_admin_ping' %}" class="d-flex gap-2 mb-3">
+                    <input type="text" name="host" class="form-control" value="{{ ping_host|default:'127.0.0.1' }}" placeholder="IP o Hostname">
+                    <button type="submit" class="btn btn-warning">Ejecutar Ping</button>
+                </form>
+                {% if ping_salida %}
+                    <pre class="terminal-output">{{ ping_salida }}</pre>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5>Usuarios del Sistema</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr><th>ID</th><th>Usuario</th><th>Rol</th><th>Staff</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for u in usuarios %}
+                            <tr>
+                                <td>{{ u.id }}</td>
+                                <td>{{ u.username }}</td>
+                                <td>{{ u.rol.nombre }}</td>
+                                <td>{{ u.is_staff }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h5>Bitácora de Auditoría Reciente</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover">
+                        <thead>
+                            <tr><th>Fecha</th><th>Módulo</th><th>Acción</th><th>Ruta</th><th>IP</th><th>Exitoso</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for a in auditorias %}
+                            <tr>
+                                <td class="small">{{ a.creado_en }}</td>
+                                <td>{{ a.modulo }}</td>
+                                <td>{{ a.accion }}</td>
+                                <td><code>{{ a.ruta }}</code></td>
+                                <td>{{ a.ip_origen }}</td>
+                                <td>{{ a.exitoso }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

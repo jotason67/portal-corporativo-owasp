@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Mis Facturas | Portal Corporativo{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body">
+                <h4 class="mb-3">Facturas Emitidas</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Número</th>
+                                <th>Concepto</th>
+                                <th>Total</th>
+                                <th>Estado</th>
+                                <th>API</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for f in facturas %}
+                            <tr>
+                                <td>{{ f.id }}</td>
+                                <td>{{ f.numero_factura }}</td>
+                                <td>{{ f.concepto }}</td>
+                                <td>${{ f.monto_total }} {{ f.moneda }}</td>
+                                <td><span class="badge bg-secondary">{{ f.estado }}</span></td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-factura-id="{{ f.id }}">
+                                        Ver JSON
+                                    </button>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="text-center text-muted">No tienes facturas asociadas.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-body">
+                <h5>Respuesta API (<code>/api/v1/facturas/&lt;id&gt;/</code>)</h5>
+                <pre id="factura-json-visor" class="terminal-output mb-0">Selecciona una factura para consultar la API...</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
