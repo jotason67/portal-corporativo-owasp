@@ -16,6 +16,96 @@ Repositorio base del monolito web desarrollado para el proyecto de **Ciberseguri
 
 ---
 
+## Cómo Ejecutar la Aplicación (Desarrollo Local en Windows)
+
+### 1. Requisitos previos
+- **Python 3.12** instalado (asegúrate de marcar *"Add Python to PATH"* durante la instalación).
+- **PostgreSQL 16** (o **PostgreSQL 19**) instalado y en ejecución en `127.0.0.1:5432`.
+- **Bootstrap 5.3 offline (si aún no está en `static/vendor/bootstrap/`):**
+  ```powershell
+  New-Item -ItemType Directory -Force -Path "static\vendor\bootstrap\css", "static\vendor\bootstrap\js" | Out-Null
+  Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" -OutFile "static\vendor\bootstrap\css\bootstrap.min.css"
+  Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" -OutFile "static\vendor\bootstrap\js\bootstrap.bundle.min.js"
+  ```
+
+### 2. Crear la base de datos e importar el esquema y datos semilla
+Ejecuta en PowerShell (o desde **pgAdmin 4** / Query Tool):
+```powershell
+psql -U postgres -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
+psql -U postgres -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
+psql -U postgres -d db_corporativa -f database\01_schema.sql
+psql -U postgres -d db_corporativa -f database\02_seed.sql
+```
+
+### 3. Configurar variables de entorno (opcional)
+Por defecto `portal_corporativo/settings.py` ya apunta a `db_corporativa` con el usuario `corp_app`. Si deseas personalizar valores, copia `.env.example` a `.env`:
+```powershell
+Copy-Item .env.example .env
+```
+
+### 4. Crear el entorno virtual e instalar dependencias
+```powershell
+py -3.12 -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 5. Ejecutar el servidor de desarrollo
+> **Nota:** Las tablas se crean directamente con `database/01_schema.sql` (`managed = False` en `core/models.py`), por lo que no necesitas ejecutar `makemigrations`. Si deseas usar el panel interno `/django-admin/` o sesiones estándar de Django, puedes correr `python manage.py migrate` una sola vez.
+
+```powershell
+python manage.py runserver
+```
+
+Abre en tu navegador:
+- **Portal principal:** http://127.0.0.1:8000/
+- **Login:** http://127.0.0.1:8000/login/
+
+---
+
+## Credenciales de Prueba (`02_seed.sql`)
+
+| Usuario | Contraseña | Rol | Correo |
+| --- | --- | --- | --- |
+| `admin` | `Admin2026!` | `admin` | `admin@corp-lab.local` |
+| `cliente1` | `123456` | `user` | `cliente1@corp-lab.local` |
+| `cliente2` | `password` | `user` | `cliente2@corp-lab.local` |
+| `cliente3` | `qwerty123` | `user` | `cliente3@corp-lab.local` |
+| `operador1` | `Operador2026!` | `operador` | `operador1@corp-lab.local` |
+| `auditor1` | `Auditor2026!` | `auditor` | `auditor1@corp-lab.local` |
+
+---
+
+## Despliegue en VM Ubuntu Server 22.04.4 LTS (`192.168.100.20`)
+
+1. **Base de datos PostgreSQL 16:**
+   ```bash
+   sudo -u postgres psql -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
+   sudo -u postgres psql -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
+   sudo -u postgres psql -d db_corporativa -f database/01_schema.sql
+   sudo -u postgres psql -d db_corporativa -f database/02_seed.sql
+   ```
+2. **Entorno Python 3.12 y archivos estáticos:**
+   ```bash
+   python3.12 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements-prod.txt
+   python manage.py collectstatic --noinput
+   ```
+3. **Ejecución con Gunicorn y Nginx:**
+   - Copia `deploy/gunicorn.service` a `/etc/systemd/system/gunicorn.service` y habilita el servicio:
+     ```bash
+     sudo systemctl daemon-reload
+     sudo systemctl enable --now gunicorn
+     ```
+   - Copia `deploy/nginx_portal.conf` a `/etc/nginx/sites-available/portal` y créale enlace simbólico en `sites-enabled`:
+     ```bash
+     sudo ln -s /etc/nginx/sites-available/portal /etc/nginx/sites-enabled/portal
+     sudo nginx -t && sudo systemctl restart nginx
+     ```
+
+---
+
 ## Estructura del Repositorio
 
 ```text
@@ -34,50 +124,6 @@ Repositorio base del monolito web desarrollado para el proyecto de **Ciberseguri
 ├── requirements.txt             # Dependencias desarrollo Windows (psycopg2-binary)
 └── requirements-prod.txt        # Dependencias Ubuntu Server (psycopg2)
 ```
-
----
-
-## Puesta en Marcha en Desarrollo (Windows)
-
-1. **Instalar Python 3.12** (marcar *"Add Python to PATH"* durante la instalación) y **PostgreSQL 16** (o 19).
-2. **Crear la base de datos e importar esquema y datos iniciales:**
-   ```powershell
-   psql -U postgres -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
-   psql -U postgres -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
-   psql -U postgres -d db_corporativa -f database\01_schema.sql
-   psql -U postgres -d db_corporativa -f database\02_seed.sql
-   ```
-3. **Crear entorno virtual e instalar dependencias:**
-   ```powershell
-   py -3.12 -m venv venv
-   .\venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
-4. **Iniciar servidor de desarrollo:**
-   ```powershell
-   python manage.py runserver
-   ```
-   Abrir en el navegador: `http://127.0.0.1:8000/`
-
----
-
-## Despliegue en VM Ubuntu Server 22.04.4 LTS (192.168.100.20)
-
-1. **Base de datos PostgreSQL 16:**
-   ```bash
-   sudo -u postgres psql -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
-   sudo -u postgres psql -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
-   sudo -u postgres psql -d db_corporativa -f database/01_schema.sql
-   sudo -u postgres psql -d db_corporativa -f database/02_seed.sql
-   ```
-2. **Entorno Python 3.12 y estáticos:**
-   ```bash
-   python3.12 -m venv venv
-   source venv/bin/activate
-   pip install -r requirements-prod.txt
-   python manage.py collectstatic --noinput
-   ```
-3. **Gunicorn + Nginx:** usar los archivos de referencia en `deploy/gunicorn.service` y `deploy/nginx_portal.conf`.
 
 ---
 
