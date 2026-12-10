@@ -1,0 +1,23 @@
+body {
+    background-color: #f4f6f9;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.card {
+    border: none;
+    box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.06);
+}
+
+pre.terminal-output {
+    background-color: #1e242b;
+    color: #e6edf3;
+    padding: 1rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    max-height: 320px;
+    overflow-y: auto;
+}
