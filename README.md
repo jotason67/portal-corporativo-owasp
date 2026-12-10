@@ -2,64 +2,149 @@
 
 Repositorio base del monolito web desarrollado para el proyecto de **Ciberseguridad - Grupo 9 (UCAB)**, diseñado para alojar de forma orgánica los **10 módulos** y **12 vectores de ataque OWASP Top 10:2025** en un entorno aislado de laboratorio.
 
-> **Advertencia:** Este proyecto contiene vulnerabilidades implementadas **intencionalmente** con fines académicos y de evaluación en laboratorio aislado (`Host-Only`). **No desplegar en producción ni exponer a Internet.**
+> **Entorno Objetivo de Despliegue:** Esta aplicación **debe ser desplegada en Ubuntu Server (22.04.4 LTS, 64 bits)** sobre la red aislada del laboratorio (`192.168.100.20/24`), usando **PostgreSQL 16**, **Gunicorn** y **Nginx**. El uso en Windows es únicamente opcional para desarrollo y pruebas locales.
+>
+> **Advertencia:** Este proyecto contiene vulnerabilidades implementadas **intencionalmente** con fines académicos y de evaluación en laboratorio aislado (`Host-Only`). **No exponer a Internet ni usar en producción real.**
 
 ---
 
 ## Stack Tecnológico
 
+- **Sistema Operativo de Despliegue:** Ubuntu Server 22.04.4 LTS (64 bits, headless)
 - **Lenguaje:** Python 3.12
 - **Framework Web:** Django 5.2 LTS (`Django~=5.2.0`)
-- **Base de Datos:** PostgreSQL 16 (compatible con PostgreSQL 19 en desarrollo local en Windows), base `db_corporativa`
-- **Frontend:** HTML5, CSS3, JavaScript ES6 y **Bootstrap 5.3.3** almacenado localmente en `static/vendor/bootstrap/` (sin dependencia de Internet/CDN)
-- **Servidor WSGI / Proxy (VM Ubuntu):** Gunicorn + Nginx
+- **Base de Datos:** PostgreSQL 16 (`db_corporativa`)
+- **Frontend:** HTML5, CSS3, JavaScript ES6 y **Bootstrap 5.3.3** almacenado localmente en `static/vendor/bootstrap/` (sin dependencia de Internet/CDN durante las pruebas en red aislada)
+- **Servidor WSGI y Proxy Reverso:** Gunicorn + Nginx
 
 ---
 
-## Cómo Ejecutar la Aplicación (Desarrollo Local en Windows)
+## Dependencias Necesarias (Ubuntu Server)
 
-### 1. Requisitos previos
-- **Python 3.12** instalado (asegúrate de marcar *"Add Python to PATH"* durante la instalación).
-- **PostgreSQL 16** (o **PostgreSQL 19**) instalado y en ejecución en `127.0.0.1:5432`.
-- **Bootstrap 5.3 offline (si aún no está en `static/vendor/bootstrap/`):**
-  ```powershell
-  New-Item -ItemType Directory -Force -Path "static\vendor\bootstrap\css", "static\vendor\bootstrap\js" | Out-Null
-  Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" -OutFile "static\vendor\bootstrap\css\bootstrap.min.css"
-  Invoke-WebRequest -Uri "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" -OutFile "static\vendor\bootstrap\js\bootstrap.bundle.min.js"
-  ```
+### 1. Paquetes del sistema operativo (`apt`)
+Necesarios para compilar el conector `psycopg2`, ejecutar Python 3.12, levantar PostgreSQL 16 y servir la aplicación detrás de Nginx:
 
-### 2. Crear la base de datos e importar el esquema y datos semilla
-Ejecuta en PowerShell (o desde **pgAdmin 4** / Query Tool):
-```powershell
-psql -U postgres -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
-psql -U postgres -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
-psql -U postgres -d db_corporativa -f database\01_schema.sql
-psql -U postgres -d db_corporativa -f database\02_seed.sql
+- `python3.12`, `python3.12-venv`, `python3.12-dev` (intérprete y entornos virtuales)
+- `build-essential`, `gcc`, `libpq-dev` (dependencias de compilación para `psycopg2`)
+- `postgresql`, `postgresql-contrib` (motor PostgreSQL 16)
+- `nginx` (proxy inverso y servidor de archivos estáticos en puerto `80`)
+- `git`, `curl` (clonado del repositorio y descarga/verificación)
+
+### 2. Librerías de Python (`requirements-prod.txt`)
+- `Django~=5.2.0` — Framework web y motor de plantillas (DTL).
+- `psycopg2` — Conector PostgreSQL para Ubuntu Server (compilado contra `libpq-dev`).
+- `PyJWT` — Emisión y validación vulnerable de tokens JWT (`verify_signature=False`, módulo A01-2).
+- `requests` — Peticiones HTTP salientes en `/importar-url/` (módulo A01-3 SSRF).
+- `gunicorn` — Servidor WSGI que ejecuta Django en `127.0.0.1:8000`.
+
+*(En caso de desarrollo local en Windows, se utiliza `requirements.txt`, que reemplaza `psycopg2` por `psycopg2-binary`.)*
+
+---
+
+## Despliegue y Ejecución en Ubuntu Server 22.04.4 LTS
+
+### 1. Instalar dependencias del sistema
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y software-properties-common git curl build-essential libpq-dev postgresql postgresql-contrib nginx
+sudo add-apt-repository ppa:deadsnakes/ppa -y
+sudo apt update
+sudo apt install -y python3.12 python3.12-venv python3.12-dev
 ```
 
-### 3. Configurar variables de entorno (opcional)
-Por defecto `portal_corporativo/settings.py` ya apunta a `db_corporativa` con el usuario `corp_app`. Si deseas personalizar valores, copia `.env.example` a `.env`:
-```powershell
-Copy-Item .env.example .env
+### 2. Clonar el repositorio en `/opt/portal-corporativo`
+```bash
+sudo mkdir -p /opt/portal-corporativo
+sudo chown -R $USER:$USER /opt/portal-corporativo
+git clone https://github.com/jotason67/portal-corporativo-owasp.git /opt/portal-corporativo
+cd /opt/portal-corporativo
 ```
 
-### 4. Crear el entorno virtual e instalar dependencias
-```powershell
-py -3.12 -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+### 3. Descargar Bootstrap 5.3 para modo offline (antes de desconectar Internet)
+```bash
+mkdir -p static/vendor/bootstrap/css static/vendor/bootstrap/js
+curl -L https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css -o static/vendor/bootstrap/css/bootstrap.min.css
+curl -L https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js -o static/vendor/bootstrap/js/bootstrap.bundle.min.js
 ```
 
-### 5. Ejecutar el servidor de desarrollo
-> **Nota:** Las tablas se crean directamente con `database/01_schema.sql` (`managed = False` en `core/models.py`), por lo que no necesitas ejecutar `makemigrations`. Si deseas usar el panel interno `/django-admin/` o sesiones estándar de Django, puedes correr `python manage.py migrate` una sola vez.
-
-```powershell
-python manage.py runserver
+### 4. Configurar PostgreSQL 16 (`db_corporativa`)
+```bash
+sudo systemctl enable --now postgresql
+sudo -u postgres psql -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
+sudo -u postgres psql -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
+sudo -u postgres psql -d db_corporativa -f database/01_schema.sql
+sudo -u postgres psql -d db_corporativa -f database/02_seed.sql
 ```
 
-Abre en tu navegador:
-- **Portal principal:** http://127.0.0.1:8000/
-- **Login:** http://127.0.0.1:8000/login/
+### 5. Crear entorno virtual, instalar librerías Python y recolectar estáticos
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements-prod.txt
+cp .env.example .env
+python manage.py collectstatic --noinput
+```
+
+> **Nota sobre migraciones:** Las 12 tablas del negocio (`roles`, `usuarios`, `sesiones`, `facturas`, `auditoria`, etc.) se crean con `database/01_schema.sql` (`managed = False` en `core/models.py`). Si deseas habilitar las tablas internas de Django (`/django-admin/` o `django_session`), ejecuta `python manage.py migrate` una vez.
+
+### 6. Ejecución de la aplicación
+
+#### Opción A: Ejecución en servicio permanente (Gunicorn + Nginx — Modo Laboratorio)
+1. Ajusta permisos para el usuario del servicio web (`www-data`):
+   ```bash
+   sudo chown -R www-data:www-data /opt/portal-corporativo
+   ```
+2. Instala el servicio de Gunicorn (`deploy/gunicorn.service`):
+   ```bash
+   sudo cp deploy/gunicorn.service /etc/systemd/system/gunicorn.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now gunicorn
+   sudo systemctl status gunicorn
+   ```
+3. Configura Nginx (`deploy/nginx_portal.conf`):
+   ```bash
+   sudo cp deploy/nginx_portal.conf /etc/nginx/sites-available/portal
+   sudo ln -sf /etc/nginx/sites-available/portal /etc/nginx/sites-enabled/portal
+   sudo rm -f /etc/nginx/sites-enabled/default
+   sudo nginx -t && sudo systemctl restart nginx
+   ```
+4. Verifica que responde en el puerto `80` (o `192.168.100.20`):
+   ```bash
+   curl -I http://127.0.0.1/
+   ```
+5. Para revisar logs de ejecución en Ubuntu:
+   ```bash
+   sudo journalctl -u gunicorn -f
+   ```
+
+#### Opción B: Ejecución rápida de pruebas manuales
+```bash
+cd /opt/portal-corporativo
+source venv/bin/activate
+python manage.py runserver 0.0.0.0:8000
+```
+
+---
+
+## Ejecución Opcional en Desarrollo Local (Windows)
+
+1. Instala **Python 3.12** (marca *"Add Python to PATH"*) y **PostgreSQL 16** (o 19).
+2. Crea la base de datos e importa `database/01_schema.sql` y `database/02_seed.sql`:
+   ```powershell
+   psql -U postgres -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
+   psql -U postgres -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
+   psql -U postgres -d db_corporativa -f database\01_schema.sql
+   psql -U postgres -d db_corporativa -f database\02_seed.sql
+   ```
+3. Instala dependencias y arranca el servidor local:
+   ```powershell
+   py -3.12 -m venv venv
+   .\venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   python manage.py runserver
+   ```
+   Acceso local: `http://127.0.0.1:8000/`
 
 ---
 
@@ -73,36 +158,6 @@ Abre en tu navegador:
 | `cliente3` | `qwerty123` | `user` | `cliente3@corp-lab.local` |
 | `operador1` | `Operador2026!` | `operador` | `operador1@corp-lab.local` |
 | `auditor1` | `Auditor2026!` | `auditor` | `auditor1@corp-lab.local` |
-
----
-
-## Despliegue en VM Ubuntu Server 22.04.4 LTS (`192.168.100.20`)
-
-1. **Base de datos PostgreSQL 16:**
-   ```bash
-   sudo -u postgres psql -c "CREATE ROLE corp_app LOGIN PASSWORD 'CorpLab2026!';"
-   sudo -u postgres psql -c "CREATE DATABASE db_corporativa OWNER corp_app ENCODING 'UTF8';"
-   sudo -u postgres psql -d db_corporativa -f database/01_schema.sql
-   sudo -u postgres psql -d db_corporativa -f database/02_seed.sql
-   ```
-2. **Entorno Python 3.12 y archivos estáticos:**
-   ```bash
-   python3.12 -m venv venv
-   source venv/bin/activate
-   pip install -r requirements-prod.txt
-   python manage.py collectstatic --noinput
-   ```
-3. **Ejecución con Gunicorn y Nginx:**
-   - Copia `deploy/gunicorn.service` a `/etc/systemd/system/gunicorn.service` y habilita el servicio:
-     ```bash
-     sudo systemctl daemon-reload
-     sudo systemctl enable --now gunicorn
-     ```
-   - Copia `deploy/nginx_portal.conf` a `/etc/nginx/sites-available/portal` y créale enlace simbólico en `sites-enabled`:
-     ```bash
-     sudo ln -s /etc/nginx/sites-available/portal /etc/nginx/sites-enabled/portal
-     sudo nginx -t && sudo systemctl restart nginx
-     ```
 
 ---
 
