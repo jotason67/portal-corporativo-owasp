@@ -202,20 +202,31 @@ def perfil_actualizar(request):
 
     mensaje = None
     if request.method == 'POST':
-        # A01-4: Acepta campos sensibles sin lista blanca estricta
+        datos = request.POST
+        if request.content_type and 'application/json' in request.content_type:
+            try:
+                parsed = json.loads(request.body.decode('utf-8') or '{}')
+                if isinstance(parsed, dict):
+                    datos = parsed
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                datos = {}
+
+        # A01-4: Acepta campos sensibles sin lista blanca estricta (POST form o JSON)
         campos_editables = [
             'first_name', 'last_name', 'telefono', 'direccion', 'observaciones',
             'is_staff', 'is_superuser', 'rol_id',
         ]
         for campo in campos_editables:
-            if campo in request.POST:
-                valor = request.POST.get(campo)
+            if campo in datos:
+                valor = datos.get(campo)
                 if campo in ('is_staff', 'is_superuser'):
-                    valor = str(valor).lower() in ('true', '1', 'on', 'yes')
+                    valor = valor if isinstance(valor, bool) else str(valor).lower() in ('true', '1', 'on', 'yes')
                 elif campo == 'rol_id':
                     valor = int(valor)
                 setattr(usuario, campo, valor)
         usuario.save()
+        if 'rol_id' in datos:
+            usuario.refresh_from_db()
         _registrar_auditoria(request, 'perfil', 'actualizacion_perfil', True, usuario)
         mensaje = 'Perfil actualizado correctamente.'
 
