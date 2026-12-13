@@ -87,6 +87,6 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Configuración de sesiones (laboratorio A07-2)
-SESSION_COOKIE_HTTPONLY = False
+SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 JWT_SECRET = os.environ.get('JWT_SECRET', 'corp_jwt_secret_lab9_2026')

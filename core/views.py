@@ -7,6 +7,7 @@ import jwt
 import requests
 from django.conf import settings
 from django.db import connection
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.template import Context, Template
@@ -192,9 +193,8 @@ def api_factura_detalle(request, factura_id):
 
 
 # ============================================================================
-# Módulo 4: Perfil de Usuario (A01-4 Mass Assignment / A05-2 Stored XSS)
+# Módulo 4: Perfil de Usuario (Remediado: lista blanca estricta + CSRF)
 # ============================================================================
-@csrf_exempt
 def perfil_actualizar(request):
     usuario = _get_current_user(request)
     if not usuario:
@@ -211,22 +211,14 @@ def perfil_actualizar(request):
             except (UnicodeDecodeError, json.JSONDecodeError):
                 datos = {}
 
-        # A01-4: Acepta campos sensibles sin lista blanca estricta (POST form o JSON)
+        # Remediación A01-4: Lista blanca estricta; bloquea is_staff, is_superuser y rol_id
         campos_editables = [
             'first_name', 'last_name', 'telefono', 'direccion', 'observaciones',
-            'is_staff', 'is_superuser', 'rol_id',
         ]
         for campo in campos_editables:
             if campo in datos:
-                valor = datos.get(campo)
-                if campo in ('is_staff', 'is_superuser'):
-                    valor = valor if isinstance(valor, bool) else str(valor).lower() in ('true', '1', 'on', 'yes')
-                elif campo == 'rol_id':
-                    valor = int(valor)
-                setattr(usuario, campo, valor)
+                setattr(usuario, campo, datos.get(campo))
         usuario.save()
-        if 'rol_id' in datos:
-            usuario.refresh_from_db()
         _registrar_auditoria(request, 'perfil', 'actualizacion_perfil', True, usuario)
         mensaje = 'Perfil actualizado correctamente.'
 
@@ -234,7 +226,7 @@ def perfil_actualizar(request):
 
 
 # ============================================================================
-# Módulo 5: Buscador de Servicios (A05-1 SQLi UNION SELECT)
+# Módulo 5: Buscador de Servicios (Remediado: Django ORM parametrizado)
 # ============================================================================
 def buscar_servicios(request):
     query = request.GET.get('q', '').strip()
@@ -242,18 +234,14 @@ def buscar_servicios(request):
     error_sql = None
 
     if query:
-        # A05-1: Concatenación directa en SQL crudo sobre PostgreSQL
-        sql = (
-            "SELECT id, codigo, nombre, categoria, precio::text "
-            f"FROM servicios WHERE nombre ILIKE '%{query}%' OR categoria ILIKE '%{query}%' "
-            "ORDER BY id"
+        # Remediación A05-1: Consulta parametrizada mediante Django ORM
+        resultados = list(
+            Servicio.objects.filter(
+                Q(nombre__icontains=query) | Q(categoria__icontains=query)
+            )
+            .order_by('id')
+            .values_list('id', 'codigo', 'nombre', 'categoria', 'precio')
         )
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute(sql)
-                resultados = cursor.fetchall()
-        except Exception as exc:
-            error_sql = str(exc)
 
     return render(request, 'buscar.html', {
         'usuario': _get_current_user(request),

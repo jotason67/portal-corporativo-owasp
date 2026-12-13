@@ -10,6 +10,7 @@
                     <div class="alert alert-success">{{ mensaje }}</div>
                 {% endif %}
                 <form method="post">
+                    {% csrf_token %}
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">Nombre</label>
@@ -48,7 +49,7 @@
                     <li class="list-group-item"><strong>Superuser:</strong> {{ usuario.is_superuser }}</li>
                 </ul>
                 <h6>Observaciones registradas:</h6>
-                <div class="border rounded p-2 bg-light">{{ usuario.observaciones|safe }}</div>
+                <div class="border rounded p-2 bg-light">{{ usuario.observaciones }}</div>
             </div>
         </div>
     </div>
