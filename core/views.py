@@ -1,3 +1,6 @@
+import ipaddress
+from django.utils.html import format_html
+from django.core.cache import cache
 import hashlib
 import json
 import subprocess
@@ -71,11 +74,14 @@ def login_view(request):
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
         password = request.POST.get('password', '')
-        usuario = Usuario.objects.select_related('rol').filter(
+        key_blk = f'fail_{_get_client_ip(request)}_{username}'
+        bloqueado = cache.get(key_blk, 0) >= 2
+        usuario = None if bloqueado else Usuario.objects.select_related('rol').filter(
             username=username, password=password, is_active=True
         ).first()
 
         if usuario:
+            cache.delete(key_blk)
             # A07-2: Se omite request.session.cycle_key() intencionalmente
             request.session['usuario_id'] = usuario.id
             request.session['username'] = usuario.username
@@ -103,7 +109,11 @@ def login_view(request):
         _registrar_auditoria(
             request, 'acceso', 'login_fallido', False, None, {'username': username}
         )
-        error = 'Credenciales inválidas.'
+        if bloqueado:
+            error = 'Credenciales bloqueadas temporalmente por múltiples intentos.'
+        else:
+            cache.set(key_blk, cache.get(key_blk, 0) + 1, timeout=300)
+            error = 'Credenciales inválidas.'
 
     return render(request, 'login.html', {'error': error, 'usuario': _get_current_user(request)})
 
@@ -202,31 +212,20 @@ def perfil_actualizar(request):
 
     mensaje = None
     if request.method == 'POST':
-        datos = request.POST
-        if request.content_type and 'application/json' in request.content_type:
-            try:
-                parsed = json.loads(request.body.decode('utf-8') or '{}')
-                if isinstance(parsed, dict):
-                    datos = parsed
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                datos = {}
-
-        # A01-4: Acepta campos sensibles sin lista blanca estricta (POST form o JSON)
+        # A01-4: Acepta campos sensibles sin lista blanca estricta
         campos_editables = [
             'first_name', 'last_name', 'telefono', 'direccion', 'observaciones',
             'is_staff', 'is_superuser', 'rol_id',
         ]
         for campo in campos_editables:
-            if campo in datos:
-                valor = datos.get(campo)
+            if campo in request.POST:
+                valor = request.POST.get(campo)
                 if campo in ('is_staff', 'is_superuser'):
-                    valor = valor if isinstance(valor, bool) else str(valor).lower() in ('true', '1', 'on', 'yes')
+                    valor = str(valor).lower() in ('true', '1', 'on', 'yes')
                 elif campo == 'rol_id':
                     valor = int(valor)
                 setattr(usuario, campo, valor)
         usuario.save()
-        if 'rol_id' in datos:
-            usuario.refresh_from_db()
         _registrar_auditoria(request, 'perfil', 'actualizacion_perfil', True, usuario)
         mensaje = 'Perfil actualizado correctamente.'
 
@@ -343,8 +342,8 @@ def reportes_preview(request):
         tipo_reporte = request.POST.get('tipo_reporte', 'facturacion')
 
         # A05-4: Construcción dinámica de plantilla con entrada del usuario
-        plantilla = Template(f'<h4>{encabezado}</h4><p>Tipo: {tipo_reporte}</p>')
-        contenido_renderizado = plantilla.render(Context({'usuario': usuario, 'settings': settings}))
+        # plantilla = Template(f'<h4>{encabezado}</h4><p>Tipo: {tipo_reporte}</p>')
+        contenido_renderizado = format_html('<h4>{}</h4><p>Tipo: {}</p>', encabezado, tipo_reporte)
 
         Reporte.objects.create(
             usuario=usuario,
@@ -429,11 +428,14 @@ def panel_admin_ping(request):
 
     if request.method == 'POST':
         host = request.POST.get('host', '127.0.0.1').strip()
-        comando = f'ping -c 2 {host}'
+        try:
+            ip_ok = str(ipaddress.ip_address(host)); comando = 'ping -c 2 ' + ip_ok
         # A05-3: Ejecución directa con shell=True
-        proc = subprocess.run(comando, shell=True, capture_output=True, text=True, timeout=10)
-        salida = proc.stdout + proc.stderr
-        codigo = proc.returncode
+            proc = subprocess.run(['ping', '-c', '2', ip_ok], shell=False, capture_output=True, text=True, timeout=10)
+            salida = proc.stdout + proc.stderr
+            codigo = proc.returncode
+        except ValueError:
+            comando = 'BLOQUEADO'; salida = 'Error: Dirección IP no válida.'; codigo = 1
 
         if usuario:
             DiagnosticoRed.objects.create(
